@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sıralama Stüdyosu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Montserrat:wght@900&family=Oswald:wght@700&family=Poppins:wght@800&family=Rubik:wght@800&family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* Düzen: solda klip listesi, ortada 9:16 sahne, sağda stil; dar ekranda sahne üstte. Tek koyu tema. */
+:root{--bg:#121019;--panel:#1c1926;--line:#322d43;--fg:#f1eefa;--mute:#9e98b5;--accent:#ffd23f;--ink:#1a1400;--ui:"Figtree",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:400 26px/1 "Anton",Impact,sans-serif;margin:0 0 14px;letter-spacing:.02em}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:0 0 10px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px) minmax(0,1fr);gap:14px;align-items:start;max-width:1200px;margin:auto}
+.head{grid-column:1/-1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+canvas{width:100%;height:auto;display:block;border-radius:14px;background:#000;border:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--line);border:0;border-radius:8px;padding:9px 12px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--ink);font-weight:800}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:10px;min-width:0}
+label>input,label>select{margin-top:4px;color:var(--fg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.word{background:var(--bg);border:2px solid var(--line);font-weight:800;padding:6px 10px;max-width:100%;overflow-wrap:anywhere}
+.word[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.sw button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw input[type=color]{width:44px;height:30px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--ink)}
+.tbox{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px}
+.tbox .note{margin:0 0 8px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--fg);font-size:14px}
+.drop.over{border-color:var(--accent)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:2px solid var(--accent)}
+.item{border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px}
+.item.sel{border-color:var(--accent)}
+.row{display:flex;gap:6px;align-items:center}
+.rank{font:400 24px "Anton",Impact,sans-serif;width:28px;text-align:center;cursor:grab;flex:none}
+.row input{flex:1}
+.row button{padding:6px 9px}
+.mini{display:flex;gap:6px;margin-top:6px}
+.mini label{flex:1;margin:0;font-size:11px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.controls button{flex:1}
+#status{font-size:13px;color:var(--mute);margin:8px 0 0;min-height:1.4em}
+.note{font-size:12px;color:var(--mute);line-height:1.5;margin:6px 0 0}
+@media(max-width:920px){.app{grid-template-columns:minmax(0,1fr)}.stage{order:-1;max-width:340px;width:100%;margin:auto}.head{order:-2}}
+body{margin:0;font-size:14px}
+[hidden]{display:none!important}
+</style>
+
+</head>
+<body>
+<div class="app">
+  <div class="head"><h1>SIRALAMA STÜDYOSU</h1></div>
+
+  <section class="panel">
+    <h2>1. Klipler</h2>
+    <label class="drop" id="drop">Video veya fotoğraf ekle<br><small>Seç ya da sürükleyip bırak (en fazla 10)</small>
+      <input type="file" id="files" accept="video/*,image/*" multiple></label>
+    <p class="note" id="demoNote">Şu an örnek klipler görünüyor. Kendi dosyanı ekleyince kaybolurlar.</p>
+    <div id="list"></div>
+  </section>
+
+  <section class="stage">
+    <canvas id="cv" width="1080" height="1920" aria-label="Video önizlemesi"></canvas>
+    <div class="controls">
+      <button id="play">▶ Önizle</button>
+      <button id="export" class="primary">Videoyu oluştur</button>
+      <button id="save" class="primary" hidden>İndir</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>2. Şablon ve yazı</h2>
+    <label>Başlık<input type="text" id="title" value="EN KOMİK 5 AN"></label>
+    <div class="tbox">
+      <p class="note">Boyamak istediğin kelimelere dokun, sonra renk seç.</p>
+      <div class="words" id="words"></div>
+      <div class="seg"><button type="button" id="mText" aria-pressed="true">Yazıyı boya</button><button type="button" id="mBg" aria-pressed="false">Arkasını boya</button></div>
+      <div class="sw" id="swatches"><input type="color" id="cPick" value="#ff3b5c" aria-label="Özel renk"></div>
+      <div class="seg"><button type="button" id="selAll">Tümünü seç</button><button type="button" id="clear">Rengi kaldır</button></div>
+    </div>
+    <label>Yazı tipi<select id="font">
+      <option>Anton</option><option>Bebas Neue</option><option>Montserrat</option><option>Poppins</option><option>Oswald</option><option>Bangers</option><option>Archivo Black</option><option>Rubik</option></select></label>
+    <div class="two">
+      <label>Genel başlık rengi<input type="color" id="cTitle" value="#ffffff"></label>
+      <label>İsim rengi<input type="color" id="cName" value="#ffffff"></label>
+      <label>Kontur rengi<input type="color" id="cStroke" value="#000000"></label>
+      <label>1. sıra<input type="color" id="c1" value="#ffd23f"></label>
+      <label>2. sıra<input type="color" id="c2" value="#d7dde8"></label>
+      <label>3. sıra<input type="color" id="c3" value="#ff9a4d"></label>
+      <label>Diğerleri<input type="color" id="c4" value="#ffffff"></label>
+    </div>
+    <label>Başlık boyutu<input type="range" id="sTitle" min="60" max="170" value="115"></label>
+    <label>İsim boyutu<input type="range" id="sName" min="36" max="100" value="62"></label>
+    <label>Kontur kalınlığı<input type="range" id="sStroke" min="0" max="30" value="14"></label>
+    <label>Liste yüksekliği<input type="range" id="listY" min="360" max="1100" value="560"></label>
+    <label>Başlık arkası<select id="band"><option value="none">Şeffaf</option><option value="black">Siyah bant</option></select></label>
+    <label>Görüntü<select id="fit"><option value="cover">Ekranı doldur (kırpar)</option><option value="contain">Tamamını göster (bulanık arka plan)</option></select></label>
+    <label>Oynatma sırası<select id="order"><option value="down">Geri sayım (sondan 1'e)</option><option value="up">1'den sona</option><option value="mix">Karışık</option></select></label>
+    <button id="mix" hidden>Yeniden karıştır</button>
+    <label>Arka plan müziği (isteğe bağlı)<input type="file" id="music" accept="audio/*"></label>
+    <div class="two">
+      <label>Müzik sesi<input type="range" id="vMusic" min="0" max="100" value="40"></label>
+      <label>Klip sesi<input type="range" id="vClip" min="0" max="100" value="100"></label>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),g=cv.getContext('2d'),W=1080,H=1920;
+const tiny=document.createElement('canvas');tiny.width=36;tiny.height=64;
+const IDS=['title','font','cTitle','cName','cStroke','c1','c2','c3','c4','sTitle','sName','sStroke','listY','band','fit','order'];
+let demo=true,sel=0,shuffle=[],run=null,busy=false,blob=null,ext='webm';
+let items=['Kayan kedi','Şaşkın köpek','Dans eden amca','Uçan pasta','Gülen bebek'].map((n,i)=>({name:n,hue:[265,200,330,25,150][i],dur:3,start:0}));
+
+let marks={1:{c:'#ffd23f'}},mode='c';
+const picked=new Set();
+const splitWords=t=>t.split(/\s+/).filter(Boolean);
+try{const s=JSON.parse(localStorage.getItem('rank-style')||'{}');IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});
+  if(s.marks)marks=s.marks;
+  else if(s.title&&s.title.includes('*')){
+    marks={};let on=false,i=0;
+    s.title.split(/(\*)/).forEach(p=>{if(p==='*'){on=!on;return}splitWords(p).forEach(()=>{if(on)marks[i]={c:s.cAccent||'#ffd23f'};i++})});
+    $('title').value=s.title.replace(/\*/g,'');
+  }
+}catch(e){}
+let lastWords=splitWords($('title').value);
+
+/* ---------- ses ---------- */
+let ac,recDest,clipGain,musicGain,music=null;
+function audio(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    recDest=ac.createMediaStreamDestination();
+    clipGain=ac.createGain();musicGain=ac.createGain();
+    [clipGain,musicGain].forEach(n=>{n.connect(ac.destination);n.connect(recDest)});
+  }
+  ac.resume();
+  clipGain.gain.value=$('vClip').value/100;musicGain.gain.value=$('vMusic').value/100;
+  items.forEach(it=>{if(it.video&&!it.routed){ac.createMediaElementSource(it.el).connect(clipGain);it.routed=true;it.el.muted=false}});
+  if(music&&!music.routed){ac.createMediaElementSource(music.el).connect(musicGain);music.routed=true}
+}
+
+/* ---------- çizim ---------- */
+function media(it){
+  const el=it&&it.el;
+  if(!el){
+    const h=it?it.hue:260,gr=g.createLinearGradient(0,0,W,H);
+    gr.addColorStop(0,`hsl(${h} 60% 42%)`);gr.addColorStop(1,`hsl(${h+50} 55% 16%)`);
+    g.fillStyle=gr;g.fillRect(0,0,W,H);
+    g.fillStyle='rgba(255,255,255,.35)';g.font='600 44px Figtree,sans-serif';g.textAlign='center';
+    g.fillText('ÖRNEK KLİP',W/2,H*.88);return;
+  }
+  const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(!w)return;
+  const put=(ctx,cw,ch,s)=>ctx.drawImage(el,(cw-w*s)/2,(ch-h*s)/2,w*s,h*s);
+  if($('fit').value==='cover')put(g,W,H,Math.max(W/w,H/h));
+  else{
+    const t=tiny.getContext('2d');put(t,36,64,Math.max(36/w,64/h));
+    g.imageSmoothingQuality='high';g.drawImage(tiny,0,0,W,H);
+    g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,0,W,H);
+    put(g,W,H,Math.min(W/w,H/h));
+  }
+}
+const fnt=s=>{const f=$('font').value,wt={Montserrat:900,Poppins:800,Oswald:700,Rubik:800}[f]||400;return `${wt} ${s}px "${f}",Impact,sans-serif`};
+function ink(text,x,y,color){
+  const sw=+$('sStroke').value;
+  if(sw){g.lineJoin='round';g.lineWidth=sw;g.strokeStyle=$('cStroke').value;g.strokeText(text,x,y)}
+  g.fillStyle=color;g.fillText(text,x,y);
+}
+function titleLines(){
+  const words=splitWords($('title').value).map((t,i)=>({t:t.toLocaleUpperCase('tr'),...marks[i]}));
+  const sp=g.measureText(' ').width,lines=[];let line=[],width=0;
+  words.forEach(o=>{
+    o.w=g.measureText(o.t).width;
+    if(line.length&&width+sp+o.w>960){lines.push({line,width});line=[];width=0}
+    width+=(line.length?sp:0)+o.w;line.push(o);
+  });
+  if(line.length)lines.push({line,width});
+  return{lines,sp};
+}
+function draw(cur,shown,pop){
+  media(items[cur]);
+  const ts=+$('sTitle').value;g.font=fnt(ts);g.textBaseline='alphabetic';
+  const {lines,sp}=titleLines();
+  if($('band').value==='black'){g.fillStyle='#000';g.fillRect(0,0,W,150+lines.length*ts*1.18+40)}
+  g.textAlign='left';
+  lines.forEach((l,i)=>{
+    const k=Math.min(1,1000/l.width),x=(W-l.width*k)/2;
+    g.save();g.translate(x,150+ts*.9+i*ts*1.18);g.scale(k,1);
+    let px=0;l.line.forEach(o=>{o.x=px;px+=o.w+sp});
+    const pad=Math.min(sp*.5,ts*.14);
+    l.line.forEach((o,n)=>{
+      if(!o.bg)return;
+      const next=l.line[n+1],end=next&&next.bg===o.bg?next.x:o.x+o.w+pad;
+      g.fillStyle=o.bg;g.fillRect(o.x-pad,-ts*1.01,end-o.x+pad,ts*1.15);
+    });
+    l.line.forEach(o=>ink(o.t,o.x,0,o.c||$('cTitle').value));
+    g.restore();
+  });
+  const ns=+$('sName').value,n=items.length,top=+$('listY').value;
+  const gap=Math.min(ns*1.9,(H-240-top)/Math.max(1,n-1));
+  items.forEach((it,i)=>{
+    const y=top+i*gap,color=$(i<3?'c'+(i+1):'c4').value;
+    g.font=fnt(ns*1.15);g.textAlign='left';ink((i+1)+'.',54,y,color);
+    if(shown.has(i)){
+      const s=i===cur?1+.25*(1-pop):1;
+      g.save();g.translate(190,y);g.scale(s,s);g.font=fnt(ns);
+      const text=it.name.toLocaleUpperCase('tr'),max=830/s;
+      const k=Math.min(1,max/(g.measureText(text).width||1));g.scale(k,1);
+      ink(text,0,0,$('cName').value);g.restore();
+    }
+  });
+}
+function sequence(){
+  const a=items.map((_,i)=>i);
+  if($('order').value==='down')return a.reverse();
+  if($('order').value==='mix'){
+    if(shuffle.length!==a.length){shuffle=a.slice();for(let i=shuffle.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[shuffle[i],shuffle[j]]=[shuffle[j],shuffle[i]]}}
+    return shuffle;
+  }
+  return a;
+}
+function still(){
+  if(run)return;
+  if(!items.length){g.fillStyle='#000';g.fillRect(0,0,W,H);return}
+  sel=Math.min(sel,items.length-1);
+  const q=sequence();draw(sel,new Set(q.slice(0,q.indexOf(sel)+1)),1);
+}
+
+/* ---------- oynatma ve kayıt ---------- */
+function seek(v,t){return new Promise(res=>{
+  if(Math.abs(v.currentTime-t)<.05&&v.readyState>=2)return res();
+  let done=false;const end=()=>{if(!done){done=true;v.removeEventListener('seeked',end);res()}};
+  v.addEventListener('seeked',end);setTimeout(end,3000);v.currentTime=t;
+})}
+async function playAll(rec){
+  const me=run={stop:false},q=sequence(),shown=new Set();
+  lock(true);
+  if(music){music.el.currentTime=0}
+  for(let k=0;k<q.length&&!me.stop;k++){
+    const i=q[k],it=items[i];
+    if(it.video)await seek(it.el,Math.min(it.start,Math.max(0,it.el.duration-.1)));
+    if(me.stop)break;
+    shown.add(i);draw(i,shown,0);
+    if(it.video)await it.el.play().catch(()=>{});
+    if(music)music.el.play().catch(()=>{});
+    if(rec){if(rec.state==='inactive')rec.start(1000);else if(rec.state==='paused')rec.resume()}
+    status(`${rec?'Kaydediliyor':'Oynatılıyor'}: ${k+1}/${q.length}`);
+    await new Promise(res=>{
+      let t=0,last=performance.now();
+      (function tick(now){
+        if(me.stop)return res();
+        t+=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
+        draw(i,shown,Math.min(1,t/.3));
+        t<it.dur?requestAnimationFrame(tick):res();
+      })(last);
+    });
+    if(rec&&rec.state==='recording')rec.pause();
+    if(it.video)it.el.pause();
+    if(music)music.el.pause();
+  }
+  return !me.stop;
+}
+function lock(on){
+  busy=on;
+  document.querySelectorAll('.panel input,.panel select,.panel button').forEach(e=>e.disabled=on);
+  $('play').textContent=on?'■ Durdur':'▶ Önizle';
+  $('export').disabled=on;
+}
+const status=t=>$('status').textContent=t;
+function finish(){run=null;lock(false);items.forEach(it=>it.video&&it.el.pause());if(music)music.el.pause();still()}
+
+$('play').onclick=async()=>{
+  if(run){run.stop=true;return}
+  if(!items.length)return status('Önce klip ekle.');
+  audio();await playAll(null);finish();status('');
+};
+$('export').onclick=async()=>{
+  if(run)return;
+  if(demo||!items.length)return status('Video oluşturmak için önce kendi kliplerini ekle.');
+  if(!window.MediaRecorder||!cv.captureStream)return status('Bu tarayıcı video kaydını desteklemiyor. Güncel Chrome ile dene.');
+  audio();blob=null;$('save').hidden=true;
+  const type=['video/mp4;codecs=avc1.64002A,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  let rec,stream;const parts=[];
+  try{
+    stream=cv.captureStream(30);recDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6});
+  }catch(e){return status('Kayıt başlatılamadı: '+e.message)}
+  ext=type&&type.includes('mp4')?'mp4':'webm';
+  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  let ok=false;
+  try{ok=await playAll(rec)}catch(e){status('Kayıt sırasında hata: '+e.message)}
+  if(rec.state!=='inactive'){await new Promise(r=>{rec.onstop=r;rec.stop()})}
+  stream.getVideoTracks().forEach(t=>t.stop());
+  finish();
+  if(ok&&parts.length){
+    blob=new Blob(parts,{type:rec.mimeType});$('save').hidden=false;
+    status(`Video hazır (${ext.toUpperCase()}, ${(blob.size/1048576).toFixed(1)} MB). İndir'e bas.`);
+  }else status('Kayıt durduruldu.');
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&run){run.stop=true;setTimeout(()=>status('Sekme gizlendiği için durduruldu. Sekmeyi açık tutup tekrar dene.'),300)}});
+
+let dl=null;
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>dl=d);
+$('save').onclick=async()=>{
+  if(!blob)return;
+  const filename='siralama-videosu.'+ext;
+  if(window.claude){
+    if(!dl)return status('Bu görünümde indirme kullanılamıyor. Sayfayı claude.ai içinde, giriş yapmış olarak aç.');
+    try{await dl.save({filename,data:blob});status('Video indirildi.')}
+    catch(e){status(e.code==='declined'?'İndirme iptal edildi.':'İndirilemedi: '+e.message)}
+  }else{
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+  }
+};
+
+/* ---------- klip listesi ---------- */
+function move(i,j){
+  if(j<0||j>=items.length||i===j)return;
+  const [x]=items.splice(i,1);items.splice(j,0,x);sel=j;shuffle=[];render();
+}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function render(){
+  const list=$('list');list.textContent='';
+  $('demoNote').hidden=!demo;
+  items.forEach((it,i)=>{
+    const num=el('span',{className:'rank',textContent:i+1,draggable:true,title:'Sürükleyerek sırala'});
+    const name=el('input',{type:'text',value:it.name,id:'name'+i,ariaLabel:(i+1)+'. klibin ismi',maxLength:40});
+    name.oninput=()=>{it.name=name.value;still()};
+    const btn=(t,label,fn)=>el('button',{type:'button',textContent:t,ariaLabel:label,onclick:e=>{e.stopPropagation();fn()}});
+    const dur=el('input',{type:'number',min:1,max:60,step:.5,value:it.dur});
+    dur.onchange=()=>{it.dur=Math.min(60,Math.max(1,+dur.value||3));dur.value=it.dur};
+    const mini=el('div',{className:'mini'},el('label',{},'Süre (sn)',dur));
+    if(it.video){
+      const st=el('input',{type:'number',min:0,step:.5,value:it.start});
+      st.onchange=async()=>{it.start=Math.max(0,Math.min(+st.value||0,it.el.duration-.5||0));st.value=it.start;await seek(it.el,it.start);still()};
+      mini.append(el('label',{},'Başlangıç (sn)',st));
+    }
+    const card=el('div',{className:'item'+(i===sel?' sel':'')},
+      el('div',{className:'row'},num,name,btn('↑','Yukarı taşı',()=>move(i,i-1)),btn('↓','Aşağı taşı',()=>move(i,i+1)),
+        btn('✕','Klibi sil',()=>{if(it.url)URL.revokeObjectURL(it.url);items.splice(i,1);shuffle=[];render()})),mini);
+    card.onpointerdown=()=>{sel=i;[...list.children].forEach((c,n)=>c.classList.toggle('sel',n===i));still()};
+    num.ondragstart=e=>e.dataTransfer.setData('text/plain','row:'+i);
+    card.ondragover=e=>e.preventDefault();
+    card.ondrop=e=>{e.preventDefault();const d=e.dataTransfer.getData('text/plain');if(d.startsWith('row:'))move(+d.slice(4),i)};
+    list.append(card);
+  });
+  still();
+}
+function add(files){
+  if(busy)return;
+  [...files].forEach(f=>{
+    const video=f.type.startsWith('video/');
+    if(!video&&!f.type.startsWith('image/'))return status(f.name+' video ya da fotoğraf değil.');
+    if(demo){demo=false;items=[];sel=0}
+    if(items.length>=10)return status('En fazla 10 klip eklenebilir.');
+    const url=URL.createObjectURL(f);
+    const it={name:f.name.replace(/\.[^.]+$/,'').slice(0,24),url,video,dur:4,start:0,
+      el:document.createElement(video?'video':'img')};
+    if(video){
+      Object.assign(it.el,{playsInline:true,preload:'auto',muted:true});
+      it.el.onloadeddata=()=>{it.el.onloadeddata=null;if(isFinite(it.el.duration))it.dur=Math.max(1,Math.min(5,Math.round(it.el.duration*2)/2));render()};
+      it.el.onseeked=()=>still();
+    }else it.el.onload=()=>still();
+    it.el.onerror=()=>status(f.name+' açılamadı. MP4 (H.264), JPG veya PNG dene.');
+    it.el.src=url;items.push(it);
+  });
+  shuffle=[];render();
+}
+$('files').onchange=e=>{add(e.target.files);e.target.value=''};
+const drop=$('drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');add(e.dataTransfer.files)};
+$('music').onchange=e=>{
+  const f=e.target.files[0];
+  if(music){music.el.pause();URL.revokeObjectURL(music.el.src);music=null}
+  if(f){music={el:new Audio(URL.createObjectURL(f))};music.el.loop=true}
+};
+function renderWords(){
+  const box=$('words'),words=splitWords($('title').value);
+  [...picked].forEach(i=>{if(i>=words.length)picked.delete(i)});
+  box.textContent='';
+  words.forEach((w,i)=>{
+    const m=marks[i]||{};
+    const b=el('button',{type:'button',className:'word',textContent:w.toLocaleUpperCase('tr')});
+    b.style.color=m.c||$('cTitle').value;if(m.bg)b.style.background=m.bg;
+    b.setAttribute('aria-pressed',picked.has(i));
+    b.onclick=()=>{picked.has(i)?picked.delete(i):picked.add(i);renderWords();box.children[i].focus()};
+    box.append(b);
+  });
+}
+function paint(color){
+  if(!picked.size)return status('Önce boyanacak kelimeye dokun.');
+  status('');
+  picked.forEach(i=>{const m={...marks[i]};color?m[mode]=color:(delete m.c,delete m.bg);marks[i]=m});
+  renderWords();restyle();
+}
+['#ffffff','#000000','#ffd23f','#ff3b30','#ff8a1f','#34d058','#2f9bff','#b45cff','#ff4fa3'].forEach(c=>{
+  const b=el('button',{type:'button',ariaLabel:'Renk '+c,onclick:()=>paint(c)});b.style.background=c;$('swatches').insertBefore(b,$('cPick'));
+});
+$('cPick').oninput=e=>paint(e.target.value);
+const setMode=m=>{mode=m;$('mText').setAttribute('aria-pressed',m==='c');$('mBg').setAttribute('aria-pressed',m==='bg')};
+$('mText').onclick=()=>setMode('c');
+$('mBg').onclick=()=>setMode('bg');
+$('selAll').onclick=()=>{splitWords($('title').value).forEach((_,i)=>picked.add(i));renderWords()};
+$('clear').onclick=()=>paint(null);
+/* başlık düzenlenince renkler kendi kelimesinde kalsın */
+$('title').addEventListener('input',()=>{
+  const now=splitWords($('title').value),old=lastWords,next={};
+  let a=0,z=0;
+  while(a<old.length&&a<now.length&&old[a]===now[a])a++;
+  while(z<old.length-a&&z<now.length-a&&old[old.length-1-z]===now[now.length-1-z])z++;
+  Object.entries(marks).forEach(([k,m])=>{
+    const i=+k;
+    if(i<a)next[i]=m;
+    else if(i>=old.length-z)next[i+now.length-old.length]=m;
+    else if(i<now.length-z)next[i]=m;
+  });
+  marks=next;lastWords=now;picked.clear();renderWords();
+});
+$('cTitle').addEventListener('input',renderWords);
+function restyle(){
+  $('mix').hidden=$('order').value!=='mix';
+  try{localStorage.setItem('rank-style',JSON.stringify({...Object.fromEntries(IDS.map(k=>[k,$(k).value])),marks}))}catch(e){}
+  document.fonts.load(fnt(80),$('title').value+'ĞŞİığş').then(still,still);still();
+}
+IDS.forEach(k=>$(k).addEventListener('input',restyle));
+$('mix').onclick=()=>{shuffle=[];still()};
+renderWords();render();restyle();document.fonts.ready.then(still);
+</script>
+</body>
+</html>
